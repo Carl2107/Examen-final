@@ -20,6 +20,41 @@
 						"type": "DatasetReference"
 					},
 					"name": "races"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_race_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimRace"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_driver_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimDriver"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_constructor_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimConstructor"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_circuit_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimCircuit"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_status_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimStatus"
 				}
 			],
 			"sinks": [
@@ -39,10 +74,22 @@
 					"name": "jRaces"
 				},
 				{
-					"name": "medidas"
+					"name": "jRace"
 				},
 				{
-					"name": "columnas"
+					"name": "jDriver"
+				},
+				{
+					"name": "jCons"
+				},
+				{
+					"name": "jCirc"
+				},
+				{
+					"name": "jStatus"
+				},
+				{
+					"name": "medidas"
 				}
 			],
 			"scriptLines": [
@@ -74,6 +121,53 @@
 				"     validateSchema: false,",
 				"     isolationLevel: 'READ_UNCOMMITTED',",
 				"     format: 'table') ~> races",
+				"source(output(",
+				"          race_sk as integer,",
+				"          k_race as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT race_sk, race_id AS k_race FROM gold.dim_race',",
+				"     format: 'query') ~> dimRace",
+				"source(output(",
+				"          driver_sk as integer,",
+				"          k_driver as integer,",
+				"          driver_dob as date",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT driver_sk, driver_id AS k_driver, dob AS driver_dob FROM gold.dim_driver',",
+				"     format: 'query') ~> dimDriver",
+				"source(output(",
+				"          constructor_sk as integer,",
+				"          k_constructor as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT constructor_sk, constructor_id AS k_constructor FROM gold.dim_constructor',",
+				"     format: 'query') ~> dimConstructor",
+				"source(output(",
+				"          circuit_sk as integer,",
+				"          k_circuit as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT circuit_sk, circuit_id AS k_circuit FROM gold.dim_circuit',",
+				"     format: 'query') ~> dimCircuit",
+				"source(output(",
+				"          status_sk as integer,",
+				"          k_status as integer,",
+				"          is_finished_flag as boolean",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT status_sk, status_id AS k_status, is_finished_flag FROM gold.dim_status',",
+				"     format: 'query') ~> dimStatus",
 				"races select(mapColumn(",
 				"          r_race_id = race_id,",
 				"          circuit_id,",
@@ -86,32 +180,38 @@
 				"     matchType:'exact',",
 				"     ignoreSpaces: false,",
 				"     broadcast: 'auto')~> jRaces",
-				"jRaces derive(is_win = iif(position_order == 1, 1, 0),",
+				"jRaces, dimRace join(race_id == k_race,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jRace",
+				"jRace, dimDriver join(driver_id == k_driver,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jDriver",
+				"jDriver, dimConstructor join(constructor_id == k_constructor,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jCons",
+				"jCons, dimCircuit join(circuit_id == k_circuit,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jCirc",
+				"jCirc, dimStatus join(status_id == k_status,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jStatus",
+				"jStatus derive(date_sk = toInteger(toString(race_date,'yyyyMMdd')),",
+				"          is_win = iif(position_order == 1, 1, 0),",
 				"          is_podium = iif(position_order <= 3, 1, 0),",
-				"          positions_gained = iif(grid_position > 0, grid_position - position_order, toInteger(null()))) ~> medidas",
-				"medidas select(mapColumn(",
-				"          result_id,",
-				"          race_id,",
-				"          race_date,",
-				"          circuit_id,",
-				"          driver_id,",
-				"          constructor_id,",
-				"          status_id,",
-				"          grid_position,",
-				"          final_position,",
-				"          position_order,",
-				"          points,",
-				"          laps_completed,",
-				"          race_time_ms,",
-				"          fastest_lap_ms,",
-				"          fastest_lap_speed_kph,",
-				"          is_win,",
-				"          is_podium,",
-				"          positions_gained",
-				"     ),",
-				"     skipDuplicateMapInputs: true,",
-				"     skipDuplicateMapOutputs: true) ~> columnas",
-				"columnas sink(allowSchemaDrift: true,",
+				"          is_dnf = iif(is_finished_flag == true(), 0, 1),",
+				"          positions_gained = iif(grid_position > 0, grid_position - position_order, toInteger(null())),",
+				"          driver_age_at_race = toDecimal(monthsBetween(race_date, driver_dob) / 12, 4, 1)) ~> medidas",
+				"medidas sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
 				"          result_sk as long,",
@@ -141,10 +241,33 @@
 				"     insertable:true,",
 				"     updateable:false,",
 				"     upsertable:false,",
+				"     truncate:true,",
 				"     format: 'table',",
 				"     skipDuplicateMapInputs: true,",
 				"     skipDuplicateMapOutputs: true,",
-				"     errorHandlingOption: 'stopOnFirstError') ~> destino"
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          result_id,",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          status_sk,",
+				"          grid_position,",
+				"          final_position,",
+				"          position_order,",
+				"          points,",
+				"          laps_completed,",
+				"          race_time_ms,",
+				"          fastest_lap_ms,",
+				"          fastest_lap_speed_kph,",
+				"          is_win,",
+				"          is_podium,",
+				"          is_dnf,",
+				"          positions_gained,",
+				"          driver_age_at_race",
+				"     )) ~> destino"
 			]
 		}
 	}
