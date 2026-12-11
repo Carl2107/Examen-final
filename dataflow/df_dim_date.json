@@ -1,0 +1,96 @@
+{
+	"name": "df_dim_date",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "races_silver",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "dim_date_gold",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "fecha"
+				},
+				{
+					"name": "calendario"
+				},
+				{
+					"name": "unicas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_id as integer,",
+				"          season_year as integer,",
+				"          round_number as integer,",
+				"          circuit_id as integer,",
+				"          race_name as string,",
+				"          race_date as date,",
+				"          race_time_utc as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen derive(d = race_date) ~> fecha",
+				"fecha derive(date_sk = toInteger(toString(d,'yyyyMMdd')),",
+				"          full_date = d,",
+				"          year = toShort(year(d)),",
+				"          decade = concat(toString(toInteger(year(d)/10)*10), 's'),",
+				"          quarter = toByte(ceil(month(d)/3.0)),",
+				"          month = toByte(month(d)),",
+				"          month_name = toString(d,'MMMM'),",
+				"          day_of_week = toString(d,'EEEE')) ~> calendario",
+				"calendario aggregate(groupBy(date_sk),",
+				"     each(match(name!='date_sk'&&name!='d'), $$ = first($$))) ~> unicas",
+				"unicas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          date_sk as integer,",
+				"          full_date as date,",
+				"          year as integer,",
+				"          decade as string,",
+				"          quarter as integer,",
+				"          month as integer,",
+				"          month_name as string,",
+				"          day_of_week as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          date_sk,",
+				"          full_date,",
+				"          year,",
+				"          decade,",
+				"          quarter,",
+				"          month,",
+				"          month_name,",
+				"          day_of_week",
+				"     )) ~> destino"
+			]
+		}
+	}
+}
