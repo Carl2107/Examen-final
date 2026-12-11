@@ -1,6 +1,9 @@
 {
 	"name": "df_results",
 	"properties": {
+		"folder": {
+			"name": "silver"
+		},
 		"type": "MappingDataFlow",
 		"typeProperties": {
 			"sources": [
@@ -15,6 +18,13 @@
 			"sinks": [
 				{
 					"dataset": {
+						"referenceName": "results_silver",
+						"type": "DatasetReference"
+					},
+					"name": "destinoSilver"
+				},
+				{
+					"dataset": {
 						"referenceName": "quarantine_dw",
 						"type": "DatasetReference"
 					},
@@ -23,7 +33,19 @@
 			],
 			"transformations": [
 				{
+					"name": "tipado"
+				},
+				{
+					"name": "unicos"
+				},
+				{
+					"name": "validos"
+				},
+				{
 					"name": "rechazosUnicos"
+				},
+				{
+					"name": "negativos"
 				},
 				{
 					"name": "motivo"
@@ -57,18 +79,46 @@
 				"     validateSchema: false,",
 				"     isolationLevel: 'READ_UNCOMMITTED',",
 				"     format: 'table') ~> origen",
+				"origen derive(result_id = toInteger(resultId),",
+				"          race_id = toInteger(raceId),",
+				"          driver_id = toInteger(driverId),",
+				"          constructor_id = toInteger(constructorId),",
+				"          status_id = toInteger(statusId),",
+				"          grid_position = toInteger(grid),",
+				"          final_position = toInteger({position}),",
+				"          position_order = toInteger(positionOrder),",
+				"          points = toDecimal(points, 6, 2),",
+				"          laps_completed = toInteger(laps),",
+				"          race_time_ms = toLong(milliseconds),",
+				"          fastest_lap_ms = toInteger(split(fastestLapTime, ':')[1]) * 60000 + toInteger(round(toDouble(split(fastestLapTime, ':')[2]) * 1000)),",
+				"          fastest_lap_speed_kph = toDecimal(fastestLapSpeed, 6, 3)) ~> tipado",
+				"tipado aggregate(groupBy(result_id),",
+				"     race_id = first(race_id),",
+				"          driver_id = first(driver_id),",
+				"          constructor_id = first(constructor_id),",
+				"          status_id = first(status_id),",
+				"          grid_position = first(grid_position),",
+				"          final_position = first(final_position),",
+				"          position_order = first(position_order),",
+				"          points = first(points),",
+				"          laps_completed = first(laps_completed),",
+				"          race_time_ms = first(race_time_ms),",
+				"          fastest_lap_ms = first(fastest_lap_ms),",
+				"          fastest_lap_speed_kph = first(fastest_lap_speed_kph)) ~> unicos",
+				"unicos filter(!isNull(result_id) && points >= 0) ~> validos",
 				"origen aggregate(groupBy(resultId,",
 				"          raceId,",
 				"          driverId,",
 				"          constructorId,",
 				"          points),",
 				"     filas = count()) ~> rechazosUnicos",
-				"rechazosUnicos derive(raw_result_id = toString({resultId}),",
+				"rechazosUnicos filter(toDouble(trim(points)) < 0) ~> negativos",
+				"negativos derive(raw_result_id = toString({resultId}),",
 				"          raw_race_id = toString({raceId}),",
 				"          raw_driver_id = toString({driverId}),",
 				"          raw_constructor_id = toString({constructorId}),",
 				"          raw_points = toString({points}),",
-				"          quarantine_reason = iif(toDouble(trim(toString({points}))) < 0, 'Puntos negativos', 'Clave huerfana'),",
+				"          quarantine_reason = 'Puntos negativos',",
 				"          {_source_file} = 'results.csv') ~> motivo",
 				"motivo select(mapColumn(",
 				"          raw_result_id,",
@@ -81,6 +131,47 @@
 				"     ),",
 				"     skipDuplicateMapInputs: true,",
 				"     skipDuplicateMapOutputs: true) ~> columnasRechazo",
+				"validos sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          result_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          status_id as integer,",
+				"          grid_position as integer,",
+				"          final_position as integer,",
+				"          position_order as integer,",
+				"          points as decimal(6,2),",
+				"          laps_completed as integer,",
+				"          race_time_ms as long,",
+				"          fastest_lap_ms as integer,",
+				"          fastest_lap_speed_kph as decimal(6,3)",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          result_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          constructor_id,",
+				"          status_id,",
+				"          grid_position,",
+				"          final_position,",
+				"          position_order,",
+				"          points,",
+				"          laps_completed,",
+				"          race_time_ms,",
+				"          fastest_lap_ms,",
+				"          fastest_lap_speed_kph",
+				"     )) ~> destinoSilver",
 				"columnasRechazo sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
