@@ -1,0 +1,100 @@
+{
+	"name": "df_drivers",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "drivers_sql",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "drivers_silver",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "limpiar"
+				},
+				{
+					"name": "columnas"
+				},
+				{
+					"name": "sinDuplicados"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverId as string,",
+				"          driverRef as string,",
+				"          number as string,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen derive(driver_id = toInteger(trim(toString({driverId}))),",
+				"          driver_ref = trim(toString({driverRef})),",
+				"          permanent_number = toShort(trim(toString({number}))),",
+				"          driver_code = iif(length(trim(toString({code}))) == 3, trim(toString({code})), toString(null())),",
+				"          forename = iif(trim(toString({forename})) == upper(trim(toString({forename}))) || trim(toString({forename})) == lower(trim(toString({forename}))), reduce(map(split(trim(toString({forename})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({forename}))),",
+				"          surname = iif(trim(toString({surname})) == upper(trim(toString({surname}))) || trim(toString({surname})) == lower(trim(toString({surname}))), reduce(map(split(trim(toString({surname})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({surname}))),",
+				"          full_name = concat(iif(trim(toString({forename})) == upper(trim(toString({forename}))) || trim(toString({forename})) == lower(trim(toString({forename}))), reduce(map(split(trim(toString({forename})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({forename}))), ' ', iif(trim(toString({surname})) == upper(trim(toString({surname}))) || trim(toString({surname})) == lower(trim(toString({surname}))), reduce(map(split(trim(toString({surname})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({surname})))),",
+				"          dob = case(regexMatch(trim(toString({dob})), '^[0-9]{4}-'), toDate(trim(toString({dob})), 'yyyy-MM-dd'), regexMatch(trim(toString({dob})), '^[0-9]{4}/'), toDate(trim(toString({dob})), 'yyyy/MM/dd'), regexMatch(trim(toString({dob})), '^[0-9]{2}/'), toDate(trim(toString({dob})), 'dd/MM/yyyy'), regexMatch(trim(toString({dob})), '^[0-9]{2}-[0-9]{2}-'), toDate(trim(toString({dob})), 'MM-dd-yyyy'), toDate(trim(toString({dob})), 'dd-MMM-yyyy')),",
+				"          nationality = case(isNull({nationality}) || trim(toString({nationality})) == '' || upper(trim(toString({nationality}))) == 'NULL', 'Unknown', trim(toString({nationality})) == 'Argentinian', 'Argentine', iif(trim(toString({nationality})) == upper(trim(toString({nationality}))) || trim(toString({nationality})) == lower(trim(toString({nationality}))), reduce(map(split(trim(toString({nationality})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({nationality}))))) ~> limpiar",
+				"limpiar select(mapColumn(",
+				"          driver_id,",
+				"          driver_ref,",
+				"          permanent_number,",
+				"          driver_code,",
+				"          forename,",
+				"          surname,",
+				"          full_name,",
+				"          dob,",
+				"          nationality",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> columnas",
+				"columnas aggregate(groupBy(driver_id),",
+				"     each(match(name!='driver_id'), $$ = first($$))) ~> sinDuplicados",
+				"sinDuplicados sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          permanent_number as integer,",
+				"          driver_code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          full_name as string,",
+				"          dob as date,",
+				"          nationality as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     recreate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> destino"
+			]
+		}
+	}
+}
