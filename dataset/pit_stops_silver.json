@@ -1,0 +1,51 @@
+{
+	"name": "pit_stops_silver",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_silver",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "Silver"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "race_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "driver_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "stop_number",
+				"type": "smallint",
+				"precision": 5
+			},
+			{
+				"name": "lap_number",
+				"type": "smallint",
+				"precision": 5
+			},
+			{
+				"name": "duration_ms",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "duration_sec",
+				"type": "decimal",
+				"precision": 8,
+				"scale": 3
+			}
+		],
+		"typeProperties": {
+			"schema": "dbo",
+			"table": "pit_stops"
+		}
+	}
+}
