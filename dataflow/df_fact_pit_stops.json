@@ -1,0 +1,222 @@
+{
+	"name": "df_fact_pit_stops",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "pit_stops_silver",
+						"type": "DatasetReference"
+					},
+					"name": "pitstops"
+				},
+				{
+					"dataset": {
+						"referenceName": "results_silver",
+						"type": "DatasetReference"
+					},
+					"name": "results"
+				},
+				{
+					"dataset": {
+						"referenceName": "races_silver",
+						"type": "DatasetReference"
+					},
+					"name": "races"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_race_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimRace"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_driver_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimDriver"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_constructor_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimConstructor"
+				},
+				{
+					"dataset": {
+						"referenceName": "dim_circuit_gold",
+						"type": "DatasetReference"
+					},
+					"name": "dimCircuit"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "fact_pit_stops_gold",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "resSel"
+				},
+				{
+					"name": "racesSel"
+				},
+				{
+					"name": "jRes"
+				},
+				{
+					"name": "jRaces"
+				},
+				{
+					"name": "jRace"
+				},
+				{
+					"name": "jDriver"
+				},
+				{
+					"name": "jCons"
+				},
+				{
+					"name": "jCirc"
+				},
+				{
+					"name": "medidas"
+				},
+				{
+					"name": "validas"
+				}
+			],
+			"scriptLines": [
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> pitstops",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> results",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> races",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT race_sk, race_id AS k_race FROM gold.dim_race',",
+				"     format: 'query') ~> dimRace",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT driver_sk, driver_id AS k_driver FROM gold.dim_driver',",
+				"     format: 'query') ~> dimDriver",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT constructor_sk, constructor_id AS k_constructor FROM gold.dim_constructor',",
+				"     format: 'query') ~> dimConstructor",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT circuit_sk, circuit_id AS k_circuit FROM gold.dim_circuit',",
+				"     format: 'query') ~> dimCircuit",
+				"results select(mapColumn(",
+				"          rs_race_id = race_id,",
+				"          rs_driver_id = driver_id,",
+				"          constructor_id",
+				"     ),",
+				"     skipDuplicateMapInputs: false,",
+				"     skipDuplicateMapOutputs: false) ~> resSel",
+				"races select(mapColumn(",
+				"          r_race_id = race_id,",
+				"          circuit_id,",
+				"          race_date = date",
+				"     ),",
+				"     skipDuplicateMapInputs: false,",
+				"     skipDuplicateMapOutputs: false) ~> racesSel",
+				"pitstops, resSel join(toInteger(race_id) == toInteger(rs_race_id)",
+				"     && toInteger(driver_id) == toInteger(rs_driver_id),",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jRes",
+				"jRes, racesSel join(toInteger(race_id) == toInteger(r_race_id),",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jRaces",
+				"jRaces, dimRace join(toInteger(race_id) == k_race,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jRace",
+				"jRace, dimDriver join(toInteger(driver_id) == k_driver,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jDriver",
+				"jDriver, dimConstructor join(toInteger(constructor_id) == k_constructor,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jCons",
+				"jCons, dimCircuit join(toInteger(circuit_id) == k_circuit,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> jCirc",
+				"jCirc derive(date_sk = toInteger(toString(toDate(race_date),'yyyyMMdd')),",
+				"          stop_number = toByte(stop),",
+				"          lap_number = toShort(lap),",
+				"          duration_ms = toInteger(milliseconds),",
+				"          duration_sec = toDecimal(toInteger(milliseconds)/1000.0, 8, 3)) ~> medidas",
+				"medidas filter(duration_ms > 0) ~> validas",
+				"validas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          pit_stop_sk as long,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          stop_number as integer,",
+				"          lap_number as integer,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          stop_number,",
+				"          lap_number,",
+				"          duration_ms,",
+				"          duration_sec",
+				"     )) ~> destino"
+			]
+		}
+	}
+}
