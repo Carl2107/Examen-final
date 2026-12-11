@@ -20,41 +20,6 @@
 						"type": "DatasetReference"
 					},
 					"name": "races"
-				},
-				{
-					"dataset": {
-						"referenceName": "dim_race_gold",
-						"type": "DatasetReference"
-					},
-					"name": "dimRace"
-				},
-				{
-					"dataset": {
-						"referenceName": "dim_driver_gold",
-						"type": "DatasetReference"
-					},
-					"name": "dimDriver"
-				},
-				{
-					"dataset": {
-						"referenceName": "dim_constructor_gold",
-						"type": "DatasetReference"
-					},
-					"name": "dimConstructor"
-				},
-				{
-					"dataset": {
-						"referenceName": "dim_circuit_gold",
-						"type": "DatasetReference"
-					},
-					"name": "dimCircuit"
-				},
-				{
-					"dataset": {
-						"referenceName": "dim_status_gold",
-						"type": "DatasetReference"
-					},
-					"name": "dimStatus"
 				}
 			],
 			"sinks": [
@@ -109,26 +74,6 @@
 				"     validateSchema: false,",
 				"     isolationLevel: 'READ_UNCOMMITTED',",
 				"     format: 'table') ~> races",
-				"source(allowSchemaDrift: true,",
-				"     validateSchema: false,",
-				"     isolationLevel: 'READ_UNCOMMITTED',",
-				"     format: 'table') ~> ",
-				"source(allowSchemaDrift: true,",
-				"     validateSchema: false,",
-				"     isolationLevel: 'READ_UNCOMMITTED',",
-				"     format: 'table') ~> ",
-				"source(allowSchemaDrift: true,",
-				"     validateSchema: false,",
-				"     isolationLevel: 'READ_UNCOMMITTED',",
-				"     format: 'table') ~> ",
-				"source(allowSchemaDrift: true,",
-				"     validateSchema: false,",
-				"     isolationLevel: 'READ_UNCOMMITTED',",
-				"     format: 'table') ~> ",
-				"source(allowSchemaDrift: true,",
-				"     validateSchema: false,",
-				"     isolationLevel: 'READ_UNCOMMITTED',",
-				"     format: 'table') ~> ",
 				"races select(mapColumn(",
 				"          r_race_id = race_id,",
 				"          circuit_id,",
@@ -196,7 +141,6 @@
 				"     insertable:true,",
 				"     updateable:false,",
 				"     upsertable:false,",
-				"     truncate:true,",
 				"     format: 'table',",
 				"     skipDuplicateMapInputs: true,",
 				"     skipDuplicateMapOutputs: true,",
