@@ -1,0 +1,109 @@
+{
+	"name": "df_results",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "results_sql",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "quarantine_dw",
+						"type": "DatasetReference"
+					},
+					"name": "cuarentena"
+				}
+			],
+			"transformations": [
+				{
+					"name": "rechazosUnicos"
+				},
+				{
+					"name": "motivo"
+				},
+				{
+					"name": "columnasRechazo"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          resultId as string,",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          constructorId as string,",
+				"          number as string,",
+				"          grid as string,",
+				"          position as string,",
+				"          positionText as string,",
+				"          positionOrder as string,",
+				"          points as string,",
+				"          laps as string,",
+				"          time as string,",
+				"          milliseconds as string,",
+				"          fastestLap as string,",
+				"          rank as string,",
+				"          fastestLapTime as string,",
+				"          fastestLapSpeed as string,",
+				"          statusId as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen aggregate(groupBy(resultId,",
+				"          raceId,",
+				"          driverId,",
+				"          constructorId,",
+				"          points),",
+				"     filas = count()) ~> rechazosUnicos",
+				"rechazosUnicos derive(raw_result_id = toString({resultId}),",
+				"          raw_race_id = toString({raceId}),",
+				"          raw_driver_id = toString({driverId}),",
+				"          raw_constructor_id = toString({constructorId}),",
+				"          raw_points = toString({points}),",
+				"          quarantine_reason = iif(toDouble(trim(toString({points}))) < 0, 'Puntos negativos', 'Clave huerfana'),",
+				"          {_source_file} = 'results.csv') ~> motivo",
+				"motivo select(mapColumn(",
+				"          raw_result_id,",
+				"          raw_race_id,",
+				"          raw_driver_id,",
+				"          raw_constructor_id,",
+				"          raw_points,",
+				"          quarantine_reason,",
+				"          {_source_file}",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> columnasRechazo",
+				"columnasRechazo sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          quarantine_id as long,",
+				"          raw_result_id as string,",
+				"          raw_race_id as string,",
+				"          raw_driver_id as string,",
+				"          raw_constructor_id as string,",
+				"          raw_points as string,",
+				"          quarantine_reason as string,",
+				"          {_source_file} as string,",
+				"          {_rejected_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> cuarentena"
+			]
+		}
+	}
+}
