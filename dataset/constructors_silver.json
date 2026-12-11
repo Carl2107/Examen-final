@@ -1,0 +1,37 @@
+{
+	"name": "constructors_silver",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_silver",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "Silver"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "constructor_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "constructor_ref",
+				"type": "nvarchar"
+			},
+			{
+				"name": "constructor_name",
+				"type": "nvarchar"
+			},
+			{
+				"name": "nationality",
+				"type": "nvarchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "dbo",
+			"table": "constructors"
+		}
+	}
+}
