@@ -1,6 +1,9 @@
 {
 	"name": "df_status",
 	"properties": {
+		"folder": {
+			"name": "silver"
+		},
 		"type": "MappingDataFlow",
 		"typeProperties": {
 			"sources": [
