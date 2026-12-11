@@ -1,0 +1,35 @@
+{
+	"name": "seasons_csv",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "LS_BlobStorage_Formula1",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "Bronce_cvs"
+		},
+		"annotations": [],
+		"type": "DelimitedText",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobStorageLocation",
+				"fileName": "seasons.csv",
+				"container": "raw"
+			},
+			"columnDelimiter": ",",
+			"escapeChar": "\\",
+			"firstRowAsHeader": true,
+			"quoteChar": "\""
+		},
+		"schema": [
+			{
+				"name": "year",
+				"type": "String"
+			},
+			{
+				"name": "url",
+				"type": "String"
+			}
+		]
+	}
+}
