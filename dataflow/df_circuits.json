@@ -1,0 +1,92 @@
+{
+	"name": "df_circuits",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "circuits_sql",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "circuits_silver",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "limpiar"
+				},
+				{
+					"name": "columnas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          circuitId as string,",
+				"          circuitRef as string,",
+				"          name as string,",
+				"          location as string,",
+				"          country as string,",
+				"          lat as string,",
+				"          lng as string,",
+				"          alt as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen derive(circuit_id = toInteger(trim(toString({circuitId}))),",
+				"          circuit_ref = trim(toString({circuitRef})),",
+				"          circuit_name = trim(toString({name})),",
+				"          location = replace(iif(trim(toString({location})) == upper(trim(toString({location}))) || trim(toString({location})) == lower(trim(toString({location}))), reduce(map(split(trim(toString({location})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({location}))), ' De ', ' de '),",
+				"          country = case(lower(trim(toString({country}))) == 'australia', 'Australia', lower(trim(toString({country}))) == 'brazil', 'Brazil', trim(toString({country})) == 'United States', 'USA', trim(toString({country}))),",
+				"          latitude = toDecimal(trim(toString({lat})), 9, 6),",
+				"          longitude = toDecimal(trim(toString({lng})), 9, 6),",
+				"          altitude_m = toInteger(trim(toString({alt})))) ~> limpiar",
+				"limpiar select(mapColumn(",
+				"          circuit_id,",
+				"          circuit_ref,",
+				"          circuit_name,",
+				"          location,",
+				"          country,",
+				"          latitude,",
+				"          longitude,",
+				"          altitude_m",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> columnas",
+				"columnas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          circuit_id as integer,",
+				"          circuit_ref as string,",
+				"          circuit_name as string,",
+				"          location as string,",
+				"          country as string,",
+				"          latitude as decimal(9,6),",
+				"          longitude as decimal(9,6),",
+				"          altitude_m as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     recreate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> destino"
+			]
+		}
+	}
+}
