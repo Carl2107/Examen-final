@@ -1,0 +1,91 @@
+{
+	"name": "df_pit_stops",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "pit_stops_sql",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "pit_stops_silver",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "limpiar"
+				},
+				{
+					"name": "columnas"
+				},
+				{
+					"name": "sinDuplicados"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          stop as string,",
+				"          lap as string,",
+				"          time as string,",
+				"          duration as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen derive(race_id = toInteger(trim(toString({raceId}))),",
+				"          driver_id = toInteger(trim(toString({driverId}))),",
+				"          stop_number = toShort(trim(toString({stop}))),",
+				"          lap_number = toShort(trim(toString({lap}))),",
+				"          duration_ms = toInteger(trim(toString({milliseconds}))),",
+				"          duration_sec = toDecimal(toDouble(trim(toString({milliseconds}))) / 1000, 8, 3)) ~> limpiar",
+				"limpiar select(mapColumn(",
+				"          race_id,",
+				"          driver_id,",
+				"          stop_number,",
+				"          lap_number,",
+				"          duration_ms,",
+				"          duration_sec",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> columnas",
+				"columnas aggregate(groupBy(race_id,",
+				"          driver_id,",
+				"          stop_number),",
+				"     each(match(name!='race_id'&&name!='driver_id'&&name!='stop_number'), $$ = first($$))) ~> sinDuplicados",
+				"sinDuplicados sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          stop_number as integer,",
+				"          lap_number as integer,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3)",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     recreate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> destino"
+			]
+		}
+	}
+}
