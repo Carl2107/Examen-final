@@ -1,6 +1,9 @@
 {
 	"name": "df_circuits",
 	"properties": {
+		"folder": {
+			"name": "silver"
+		},
 		"type": "MappingDataFlow",
 		"typeProperties": {
 			"sources": [
