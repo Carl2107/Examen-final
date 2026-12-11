@@ -1,0 +1,76 @@
+{
+	"name": "df_constructors",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "constructor_sql",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "constructors_silver",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "limpiar"
+				},
+				{
+					"name": "columnas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          constructorId as integer,",
+				"          constructorRef as string,",
+				"          name as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen derive(constructor_id = toInteger(trim(toString({constructorId}))),",
+				"          constructor_ref = trim(toString({constructorRef})),",
+				"          constructor_name = iif(trim(toString({name})) == lower(trim(toString({name}))) || trim(toString({name})) == 'SPIRIT' || trim(toString({name})) == 'COOPER-FORD', reduce(map(split(trim(toString({name})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), replace(trim(toString({name})), '&amp;', '&')),",
+				"          nationality = case(isNull({nationality}) || trim(toString({nationality})) == '' || upper(trim(toString({nationality}))) == 'NULL', 'Unknown', trim(toString({nationality})) == 'Argentinian', 'Argentine', iif(trim(toString({nationality})) == upper(trim(toString({nationality}))) || trim(toString({nationality})) == lower(trim(toString({nationality}))), reduce(map(split(trim(toString({nationality})), '-'), initCap(#item)), '', #acc + iif(#acc == '', '', '-') + #item, #result), trim(toString({nationality}))))) ~> limpiar",
+				"limpiar select(mapColumn(",
+				"          constructor_id,",
+				"          constructor_ref,",
+				"          constructor_name,",
+				"          nationality",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> columnas",
+				"columnas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          constructor_id as integer,",
+				"          constructor_ref as string,",
+				"          constructor_name as string,",
+				"          nationality as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     recreate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> destino"
+			]
+		}
+	}
+}
