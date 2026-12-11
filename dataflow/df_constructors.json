@@ -1,6 +1,9 @@
 {
 	"name": "df_constructors",
 	"properties": {
+		"folder": {
+			"name": "silver"
+		},
 		"type": "MappingDataFlow",
 		"typeProperties": {
 			"sources": [
